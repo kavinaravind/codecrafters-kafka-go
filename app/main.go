@@ -6,15 +6,29 @@ import (
 	"os"
 )
 
-// Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
-var _ = net.Listen
-var _ = os.Exit
-
 func main() {
 	l, err := net.Listen("tcp", "0.0.0.0:9092")
 	must(err)
+	defer l.Close()
 
-	_, err = l.Accept()
+	for {
+		conn, err := l.Accept()
+		must(err)
+
+		go handleConnection(conn)
+	}
+}
+
+func handleConnection(conn net.Conn) {
+	defer conn.Close()
+
+	kafkaHeader := NewKafkaHeader(7)
+	kafkaResponse := NewKafkaResponseMessage(0, kafkaHeader)
+
+	_, err := conn.Write(kafkaResponse.encode())
+	must(err)
+
+	err = conn.Close()
 	must(err)
 }
 
