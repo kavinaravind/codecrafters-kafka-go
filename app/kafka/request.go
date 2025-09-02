@@ -25,8 +25,8 @@ func (r *RequestMessage) Encode() []byte {
 	buf := make([]byte, 4+int(r.Size))
 
 	binary.BigEndian.PutUint32(buf[0:4], uint32(r.Size))
-	copy(buf[4:12], r.Header.encode())
-	copy(buf[12:], r.Body)
+	copy(buf[4:8], r.Header.encode())
+	copy(buf[8:], r.Body)
 
 	return buf
 }
