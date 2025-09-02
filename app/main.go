@@ -5,6 +5,8 @@ import (
 	"io"
 	"net"
 	"os"
+
+	"github.com/codecrafters-io/kafka-starter-go/app/kafka"
 )
 
 func main() {
@@ -24,16 +26,15 @@ func handleConnection(conn net.Conn) {
 	defer conn.Close()
 
 	for {
-		n, err := conn.Read(make([]byte, 1024))
-		if err == io.EOF {
-			break
+		request, err := kafka.DecodeRequestMessage(conn)
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			must(err)
 		}
-		must(err)
 
-		kafkaHeader := NewKafkaHeader(7)
-		kafkaResponse := NewKafkaResponseMessage(int32(n), kafkaHeader)
-
-		_, err = conn.Write(kafkaResponse.encode())
+		_, err = conn.Write(request.Encode())
 		must(err)
 	}
 }
