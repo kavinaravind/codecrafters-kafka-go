@@ -19,14 +19,34 @@ func main() {
 	}
 	defer l.Close()
 
-	for {
-		conn, err := l.Accept()
-		if err != nil {
-			fmt.Println("accept error:", err)
-			continue
-		}
-		go handleConnection(conn)
+	conn, err := l.Accept()
+	if err != nil {
+		fmt.Println("accept error:", err)
+		os.Exit(1)
 	}
+
+	buff := make([]byte, 1024)
+	_, err = conn.Read(buff)
+	if err != nil && err == io.EOF {
+		os.Exit(1)
+	}
+
+	message_size := []byte{0x00, 0x00, 0x00, 0x00}
+	correlation_id := buff[8:12]
+	_, err = conn.Write(append(message_size, correlation_id...))
+	if err != nil {
+		fmt.Println("Error writing to connection: ", err.Error())
+		os.Exit(1)
+	}
+
+	// for {
+	// 	conn, err := l.Accept()
+	// 	if err != nil {
+	// 		fmt.Println("accept error:", err)
+	// 		continue
+	// 	}
+	// 	go handleConnection(conn)
+	// }
 }
 
 func handleConnection(conn net.Conn) {
