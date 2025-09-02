@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"net"
 	"os"
 )
@@ -22,14 +23,19 @@ func main() {
 func handleConnection(conn net.Conn) {
 	defer conn.Close()
 
-	kafkaHeader := NewKafkaHeader(7)
-	kafkaResponse := NewKafkaResponseMessage(0, kafkaHeader)
+	for {
+		n, err := conn.Read(make([]byte, 1024))
+		if err == io.EOF {
+			break
+		}
+		must(err)
 
-	_, err := conn.Write(kafkaResponse.encode())
-	must(err)
+		kafkaHeader := NewKafkaHeader(7)
+		kafkaResponse := NewKafkaResponseMessage(int32(n), kafkaHeader)
 
-	err = conn.Close()
-	must(err)
+		_, err = conn.Write(kafkaResponse.encode())
+		must(err)
+	}
 }
 
 func must(err error) {
