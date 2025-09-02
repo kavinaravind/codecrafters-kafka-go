@@ -42,23 +42,23 @@ func NewHeader() *Header {
 }
 
 func (h *Header) encode() []byte {
-	buf := make([]byte, 8)
+	buf := make([]byte, 4)
 
-	binary.BigEndian.PutUint16(buf[0:2], uint16(h.RequestAPIKey))
-	binary.BigEndian.PutUint16(buf[2:4], uint16(h.RequestAPIVersion))
-	binary.BigEndian.PutUint32(buf[4:8], uint32(h.CorrelationID))
+	// binary.BigEndian.PutUint16(buf[0:2], uint16(h.RequestAPIKey))
+	// binary.BigEndian.PutUint16(buf[2:4], uint16(h.RequestAPIVersion))
+	binary.BigEndian.PutUint32(buf[0:4], uint32(h.CorrelationID))
 
 	return buf
 }
 
 func (h *Header) decode(data []byte) error {
-	if len(data) < 8 {
+	if len(data) < 4 {
 		return fmt.Errorf("invalid header length")
 	}
 
-	h.RequestAPIKey = int16(binary.BigEndian.Uint16(data[0:2]))
-	h.RequestAPIVersion = int16(binary.BigEndian.Uint16(data[2:4]))
-	h.CorrelationID = int32(binary.BigEndian.Uint32(data[4:8]))
+	// h.RequestAPIKey = int16(binary.BigEndian.Uint16(data[0:2]))
+	// h.RequestAPIVersion = int16(binary.BigEndian.Uint16(data[2:4]))
+	h.CorrelationID = int32(binary.BigEndian.Uint32(data[0:4]))
 
 	return nil
 }
@@ -75,19 +75,19 @@ func DecodeRequestMessage(conn net.Conn) (*RequestMessage, error) {
 		return nil, fmt.Errorf("invalid message size: %d", messageSize)
 	}
 
-	msgBuf := make([]byte, messageSize)
-	_, err = io.ReadFull(conn, msgBuf)
+	msgBuf := make([]byte, 1024)
+	_, err = conn.Read(msgBuf)
 	if err != nil {
 		return nil, err
 	}
 
 	header := NewHeader()
-	err = header.decode(msgBuf[0:8])
+	err = header.decode(msgBuf[0:4])
 	if err != nil {
 		return nil, err
 	}
 
-	body := msgBuf[8:]
+	body := msgBuf[4:]
 
 	return NewRequestMessage(messageSize, header, body), nil
 }
