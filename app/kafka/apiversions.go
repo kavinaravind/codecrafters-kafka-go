@@ -59,7 +59,7 @@ func (b *APIVersionsResponseBody) ProcessRequest(request *Request) {
 
 func (b *APIVersionsResponseBody) Encode() []byte {
 	apiVersionsLen := len(b.ApiVersions)
-	bufLen := 2 + 1 + apiVersionsLen*2 + 4 + len(b.TagBuffer)
+	bufLen := 2 + 1 + apiVersionsLen*6 + 4 + len(b.TagBuffer)
 
 	buf := make([]byte, bufLen)
 	offset := 0
