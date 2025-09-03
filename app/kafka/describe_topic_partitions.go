@@ -11,7 +11,7 @@ type Topic struct {
 }
 
 type DescribeTopicPartitionsRequestBody struct {
-	Topics                 []string
+	Topics                 []Topic
 	ResponsePartitionLimit int32
 	Cursor                 int8
 	TagBuffer              []byte
@@ -25,7 +25,11 @@ func (b *DescribeTopicPartitionsRequestBody) Encode() []byte {
 	buf := make([]byte, 0)
 
 	// Topics Array
-	buf = append(buf, encodeCompactStringArray(b.Topics)...)
+	buf = append(buf, byte(len(b.Topics)+1))
+	for _, topic := range b.Topics {
+		buf = append(buf, encodeCompactString(topic.Name)...)
+		buf = append(buf, topic.TagBuffer...)
+	}
 
 	// ResponsePartitionLimit
 	respLimit := make([]byte, 4)
@@ -54,7 +58,7 @@ func (b *DescribeTopicPartitionsRequestBody) Decode(data []byte) error {
 	if topicsLen == 0 {
 		b.Topics = nil
 	} else {
-		topics := make([]string, 0, topicsLen-1)
+		topics := make([]Topic, 0, topicsLen-1)
 		for i := 0; i < topicsLen-1; i++ {
 			if len(data) < offset+1 {
 				return fmt.Errorf("not enough data for topic string length")
@@ -62,14 +66,17 @@ func (b *DescribeTopicPartitionsRequestBody) Decode(data []byte) error {
 			strLen := int(data[offset])
 			offset++
 			if strLen == 0 {
-				topics = append(topics, "")
+				topics = append(topics, Topic{})
 				continue
 			}
 			if len(data) < offset+strLen-1 {
 				return fmt.Errorf("not enough data for topic string value")
 			}
-			topics = append(topics, string(data[offset:offset+strLen-1]))
-			offset += strLen - 1
+			topics = append(topics, Topic{
+				Name:      string(data[offset : offset+strLen-1]),
+				TagBuffer: data[offset+strLen-1 : offset+strLen],
+			})
+			offset += strLen
 		}
 		b.Topics = topics
 	}
@@ -128,7 +135,7 @@ func (b *DescribeTopicPartitionsResponseBody) ProcessRequest(request *Request) {
 	for i, topicName := range reqBody.Topics {
 		b.Topics[i] = TopicResponse{
 			ErrorCode:  3,
-			Name:       topicName,
+			Name:       topicName.Name,
 			ID:         [16]byte{},
 			Partitions: []byte{},
 		}
