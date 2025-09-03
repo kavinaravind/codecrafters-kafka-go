@@ -1,8 +1,10 @@
-package kafka
+package api
 
 import (
 	"encoding/binary"
 	"fmt"
+
+	"github.com/codecrafters-io/kafka-starter-go/app/internal/kafka/util"
 )
 
 type Topic struct {
@@ -25,9 +27,9 @@ func (b *DescribeTopicPartitionsRequestBody) Encode() []byte {
 	buf := make([]byte, 0)
 
 	// Topics Array
-	buf = append(buf, byte(len(b.Topics)+1))
+	buf = append(buf, byte(len(b.Topics)+1)) // Compact Array length
 	for _, topic := range b.Topics {
-		buf = append(buf, encodeCompactString(topic.Name)...)
+		buf = append(buf, util.EncodeCompactString(topic.Name)...)
 		// Tagged fields for Topic struct, which is empty.
 		buf = append(buf, 0)
 	}
@@ -54,32 +56,40 @@ func (b *DescribeTopicPartitionsRequestBody) Decode(data []byte) error {
 	if len(data) < 1 {
 		return fmt.Errorf("not enough data for topics array length")
 	}
-	topicsLen := int(data[offset])
+	topicsCount := int(data[offset]) - 1
 	offset++
-	if topicsLen == 0 {
-		b.Topics = nil
-	} else {
-		topics := make([]Topic, 0, topicsLen-1)
-		for i := 0; i < topicsLen-1; i++ {
+	if topicsCount < 0 {
+		return fmt.Errorf("invalid topics array length: %d", topicsCount)
+	}
+
+	if topicsCount > 0 {
+		b.Topics = make([]Topic, topicsCount)
+		for i := 0; i < topicsCount; i++ {
 			if len(data) < offset+1 {
 				return fmt.Errorf("not enough data for topic string length")
 			}
-			strLen := int(data[offset])
+			stringLen := int(data[offset]) - 1
 			offset++
-			if strLen == 0 {
-				topics = append(topics, Topic{})
-				continue
+
+			if stringLen > 0 {
+				if len(data) < offset+stringLen {
+					return fmt.Errorf("not enough data for topic string value")
+				}
+				b.Topics[i].Name = string(data[offset : offset+stringLen])
+				offset += stringLen
 			}
-			if len(data) < offset+strLen-1 {
-				return fmt.Errorf("not enough data for topic string value")
+
+			// Tagged fields for Topic struct
+			if len(data) < offset+1 {
+				return fmt.Errorf("not enough data for topic tag section")
 			}
-			topics = append(topics, Topic{
-				Name:      string(data[offset : offset+strLen-1]),
-				TagBuffer: []byte{},
-			})
-			offset += strLen
+			if data[offset] != 0 {
+				return fmt.Errorf("expected 0 for topic tag section, got %d", data[offset])
+			}
+			offset++
 		}
-		b.Topics = topics
+	} else {
+		b.Topics = nil
 	}
 
 	// ResponsePartitionLimit
@@ -96,17 +106,13 @@ func (b *DescribeTopicPartitionsRequestBody) Decode(data []byte) error {
 	b.Cursor = int8(data[offset])
 	offset++
 
-	// TagBuffer
+	// TagBuffer for request body
 	if len(data) < offset+1 {
 		return fmt.Errorf("not enough data for tag buffer length")
 	}
-	// The number of tagged fields is encoded as an unsigned varint.
-	// For a count of 0, this is a single byte with value 0.
-	tagCount := data[offset]
-	offset++
-	if tagCount == 0 {
-		b.TagBuffer = []byte{}
-	} // A full implementation would parse tags here.
+	if data[offset] != 0 {
+		return fmt.Errorf("expected 0 for request tag section, got %d", data[offset])
+	}
 
 	return nil
 }
@@ -132,16 +138,12 @@ func NewDescribeTopicPartitionsResponseBody() *DescribeTopicPartitionsResponseBo
 	return &DescribeTopicPartitionsResponseBody{}
 }
 
-func (b *DescribeTopicPartitionsResponseBody) ProcessRequest(request *Request) {
-	reqBody, ok := request.Body.(*DescribeTopicPartitionsRequestBody)
-	if !ok {
-		return
-	}
-	b.Topics = make([]TopicResponse, len(reqBody.Topics))
-	for i, topicName := range reqBody.Topics {
+func (b *DescribeTopicPartitionsResponseBody) ProcessRequest(request *DescribeTopicPartitionsRequestBody) {
+	b.Topics = make([]TopicResponse, len(request.Topics))
+	for i, topic := range request.Topics {
 		b.Topics[i] = TopicResponse{
 			ErrorCode:  3,
-			Name:       topicName.Name,
+			Name:       topic.Name,
 			ID:         [16]byte{},
 			Partitions: []byte{},
 		}
@@ -165,7 +167,7 @@ func (b *DescribeTopicPartitionsResponseBody) Encode() []byte {
 		buf = append(buf, errBuf...)
 
 		// Name
-		buf = append(buf, encodeCompactString(topic.Name)...)
+		buf = append(buf, util.EncodeCompactString(topic.Name)...)
 
 		// ID
 		buf = append(buf, topic.ID[:]...)

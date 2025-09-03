@@ -1,8 +1,10 @@
-package kafka
+package api
 
 import (
 	"encoding/binary"
 	"fmt"
+
+	"github.com/codecrafters-io/kafka-starter-go/app/internal/kafka/protocol"
 )
 
 type ApiVersion struct {
@@ -12,7 +14,6 @@ type ApiVersion struct {
 }
 
 type APIVersionsRequestBody struct {
-	GenericRequestBody
 	ClientSoftwareVersion string `json:"client_software_version"`
 	TagBuffer             []byte `json:"tag_buffer"`
 }
@@ -48,11 +49,11 @@ func (b *APIVersionsRequestBody) Decode(data []byte) error {
 		return fmt.Errorf("not enough bytes for client software version")
 	}
 	b.ClientSoftwareVersion = string(data[1:length])
-	// TagBuffer starts after compact string and tag section (1 byte)
-	if len(data) < length+1 {
+
+	if len(data) < length {
 		return fmt.Errorf("missing tag section after client software version")
 	}
-	b.TagBuffer = data[length+1:]
+	b.TagBuffer = data[length:]
 	return nil
 }
 
@@ -63,14 +64,16 @@ type APIVersionsResponseBody struct {
 }
 
 func NewAPIVersionsResponseBody() *APIVersionsResponseBody {
-	return &APIVersionsResponseBody{}
+	return &APIVersionsResponseBody{
+		ApiVersions: []ApiVersion{
+			{ApiKey: protocol.ApiVersionsKey, MinVersion: 0, MaxVersion: 4},
+			{ApiKey: protocol.DescribeTopicPartitionsKey, MinVersion: 0, MaxVersion: 0},
+		},
+	}
 }
 
-func (b *APIVersionsResponseBody) ProcessRequest(request *Request) {
-	b.ApiVersions = []ApiVersion{
-		{ApiKey: ApiVersionsKey, MinVersion: 0, MaxVersion: 4},
-		{ApiKey: DescribeTopicPartitionsKey, MinVersion: 0, MaxVersion: 0},
-	}
+func (b *APIVersionsResponseBody) ProcessRequest(request *protocol.Request) {
+	// This method can be used for more complex logic based on the request in the future.
 }
 
 func (b *APIVersionsResponseBody) Encode() []byte {

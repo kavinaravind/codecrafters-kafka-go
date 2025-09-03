@@ -5,7 +5,7 @@ import (
 	"net"
 	"os"
 
-	"github.com/codecrafters-io/kafka-starter-go/app/kafka"
+	"github.com/codecrafters-io/kafka-starter-go/app/internal/broker"
 )
 
 const address = "0.0.0.0:9092"
@@ -24,6 +24,6 @@ func main() {
 			fmt.Println("accept error:", err)
 			continue
 		}
-		go kafka.HandleConnection(conn)
+		go broker.HandleConnection(conn)
 	}
 }
