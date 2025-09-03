@@ -16,10 +16,13 @@ func NewAPIVersionsRequestBody() *APIVersionsRequestBody {
 }
 
 func (b *APIVersionsRequestBody) Encode() []byte {
-	buf := make([]byte, 6+len(b.TagBuffer))
+	// Tag section: always starts with a varint (1 byte) for number of tagged fields
+	tagSectionLen := 1 + len(b.TagBuffer)
+	buf := make([]byte, 2+tagSectionLen)
 
 	binary.BigEndian.PutUint16(buf[0:2], uint16(b.ClientSoftwareVersion))
-	copy(buf[2:], b.TagBuffer)
+	buf[2] = 0 // zero tagged fields
+	copy(buf[3:], b.TagBuffer)
 
 	return buf
 }
@@ -59,7 +62,8 @@ func (b *APIVersionsResponseBody) ProcessRequest(request *Request) {
 
 func (b *APIVersionsResponseBody) Encode() []byte {
 	apiVersionsLen := len(b.ApiVersions)
-	bufLen := 2 + 1 + apiVersionsLen*6 + 4 + len(b.TagBuffer)
+	tagSectionLen := 1 + len(b.TagBuffer)
+	bufLen := 2 + 1 + apiVersionsLen*6 + 4 + tagSectionLen
 
 	buf := make([]byte, bufLen)
 	offset := 0
@@ -87,6 +91,8 @@ func (b *APIVersionsResponseBody) Encode() []byte {
 	offset += 4
 
 	// TagBuffer
+	buf[offset] = 0
+	offset += 1
 	copy(buf[offset:], b.TagBuffer)
 
 	return buf
