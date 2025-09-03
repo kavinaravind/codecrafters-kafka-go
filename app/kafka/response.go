@@ -83,7 +83,7 @@ func ProcessRequest(request *Request) (*Response, error) {
 
 	// 3) Determine response body type
 	switch {
-	case request.Header.ApiKey == ApiVersionsKey && request.Header.ApiVersion == 4:
+	case (request.Header.ApiKey == ApiVersionsKey || request.Header.ApiKey == DescribeTopicPartitionsKey) && request.Header.ApiVersion == 4:
 		body := NewAPIVersionsResponseBody()
 		body.ProcessRequest(request)
 		response.Body = body

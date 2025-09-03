@@ -1,5 +1,6 @@
 package kafka
 
 const (
-	ApiVersionsKey = 18
+	ApiVersionsKey             = 18
+	DescribeTopicPartitionsKey = 75
 )

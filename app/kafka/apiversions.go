@@ -67,8 +67,15 @@ func NewAPIVersionsResponseBody() *APIVersionsResponseBody {
 }
 
 func (b *APIVersionsResponseBody) ProcessRequest(request *Request) {
-	b.ApiVersions = []ApiVersion{
-		{ApiKey: ApiVersionsKey, MinVersion: 0, MaxVersion: 4},
+	switch request.Header.ApiVersion {
+	case ApiVersionsKey:
+		b.ApiVersions = []ApiVersion{
+			{ApiKey: ApiVersionsKey, MinVersion: 0, MaxVersion: 4},
+		}
+	case DescribeTopicPartitionsKey:
+		b.ApiVersions = []ApiVersion{
+			{ApiKey: DescribeTopicPartitionsKey, MinVersion: 0, MaxVersion: 0},
+		}
 	}
 }
 
