@@ -34,25 +34,28 @@ func (r *Request) Encode() []byte {
 	return buf
 }
 
+const headerSize = 8
+
 func (r *Request) Decode(data []byte) error {
-	if len(data) < 8 {
+	if len(data) < headerSize {
 		return fmt.Errorf("invalid request length")
 	}
 
-	if err := r.Header.Decode(data[0:8]); err != nil {
+	if err := r.Header.Decode(data[:headerSize]); err != nil {
 		return err
 	}
 
+	bodyData := data[headerSize:]
 	switch r.Header.ApiKey {
 	case ApiVersionsKey:
 		body := NewAPIVersionsRequestBody()
-		if err := body.Decode(data[8:]); err != nil {
+		if err := body.Decode(bodyData); err != nil {
 			return err
 		}
 		r.Body = body
 	default:
 		body := NewGenericRequestBody()
-		if err := body.Decode(data[8:]); err != nil {
+		if err := body.Decode(bodyData); err != nil {
 			return err
 		}
 		r.Body = body
@@ -99,7 +102,7 @@ type RequestBody interface {
 }
 
 type GenericRequestBody struct {
-	ClientID int16 `json:"client_id"`
+	ClientID string `json:"client_id"`
 }
 
 func NewGenericRequestBody() *GenericRequestBody {
@@ -107,19 +110,34 @@ func NewGenericRequestBody() *GenericRequestBody {
 }
 
 func (b *GenericRequestBody) Encode() []byte {
-	buf := make([]byte, 2)
+	// Kafka compact string: varint length (len+1), then UTF-8 bytes
+	strBytes := []byte(b.ClientID)
+	length := len(strBytes) + 1
 
-	binary.BigEndian.PutUint16(buf[0:2], uint16(b.ClientID))
+	buf := make([]byte, 0, length+1)
+
+	// Write length as varint (single byte for small strings)
+	buf = append(buf, byte(length))
+	buf = append(buf, strBytes...)
 
 	return buf
 }
 
 func (b *GenericRequestBody) Decode(data []byte) error {
-	if len(data) < 2 {
+	if len(data) < 1 {
 		return fmt.Errorf("invalid generic request body length")
 	}
 
-	b.ClientID = int16(binary.BigEndian.Uint16(data[0:2]))
+	length := int(data[0])
+	if length == 0 {
+		b.ClientID = ""
+		return nil
+	}
+	if len(data) < length {
+		return fmt.Errorf("not enough bytes for client id")
+	}
+
+	b.ClientID = string(data[1:length])
 
 	return nil
 }

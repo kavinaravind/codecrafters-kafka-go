@@ -7,7 +7,7 @@ import (
 
 type APIVersionsRequestBody struct {
 	GenericRequestBody
-	ClientSoftwareVersion int16  `json:"client_software_version"`
+	ClientSoftwareVersion string `json:"client_software_version"`
 	TagBuffer             []byte `json:"tag_buffer"`
 }
 
@@ -16,25 +16,37 @@ func NewAPIVersionsRequestBody() *APIVersionsRequestBody {
 }
 
 func (b *APIVersionsRequestBody) Encode() []byte {
+	// Encode ClientSoftwareVersion as compact string
+	strBytes := []byte(b.ClientSoftwareVersion)
+	length := len(strBytes) + 1
+	buf := make([]byte, 0, length+1+len(b.TagBuffer))
+	buf = append(buf, byte(length))
+	buf = append(buf, strBytes...)
 	// Tag section: always starts with a varint (1 byte) for number of tagged fields
-	tagSectionLen := 1 + len(b.TagBuffer)
-	buf := make([]byte, 2+tagSectionLen)
-
-	binary.BigEndian.PutUint16(buf[0:2], uint16(b.ClientSoftwareVersion))
-	buf[2] = 0 // zero tagged fields
-	copy(buf[3:], b.TagBuffer)
-
+	buf = append(buf, 0) // zero tagged fields
+	buf = append(buf, b.TagBuffer...)
 	return buf
 }
 
 func (b *APIVersionsRequestBody) Decode(data []byte) error {
-	if len(data) < 6 {
+	if len(data) < 1 {
 		return fmt.Errorf("invalid API versions request body length")
 	}
-
-	b.ClientSoftwareVersion = int16(binary.BigEndian.Uint16(data[0:2]))
-	b.TagBuffer = data[2:]
-
+	length := int(data[0])
+	if length == 0 {
+		b.ClientSoftwareVersion = ""
+		b.TagBuffer = data[1:]
+		return nil
+	}
+	if len(data) < length {
+		return fmt.Errorf("not enough bytes for client software version")
+	}
+	b.ClientSoftwareVersion = string(data[1:length])
+	// TagBuffer starts after compact string and tag section (1 byte)
+	if len(data) < length+1 {
+		return fmt.Errorf("missing tag section after client software version")
+	}
+	b.TagBuffer = data[length+1:]
 	return nil
 }
 
@@ -85,7 +97,7 @@ func (b *APIVersionsResponseBody) Encode() []byte {
 		offset += 2
 		binary.BigEndian.PutUint16(buf[offset:offset+2], uint16(version.MaxVersion))
 		offset += 2
-		buf[offset] = 0 // tag section: zero tagged fields
+		buf[offset] = 0
 		offset += 1
 	}
 
@@ -94,7 +106,7 @@ func (b *APIVersionsResponseBody) Encode() []byte {
 	offset += 4
 
 	// TagBuffer for response body
-	buf[offset] = 0 // tag section: zero tagged fields for body
+	buf[offset] = 0
 	offset += 1
 	copy(buf[offset:], b.TagBuffer)
 

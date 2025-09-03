@@ -2,6 +2,7 @@ package kafka
 
 import (
 	"encoding/binary"
+	"fmt"
 )
 
 type Response struct {
@@ -77,6 +78,8 @@ func ProcessRequest(request *Request) (*Response, error) {
 
 	// 2) Set response header fields
 	response.Header.CorrelationID = request.Header.CorrelationID
+
+	fmt.Println("Processing request with ApiKey:", request.Header, request.Body)
 
 	// 3) Determine response body type
 	switch request.Header.ApiKey {
