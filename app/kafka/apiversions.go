@@ -35,10 +35,16 @@ func (b *APIVersionsRequestBody) Decode(data []byte) error {
 	return nil
 }
 
+type ApiVersion struct {
+	ApiKey     int16
+	MinVersion int16
+	MaxVersion int16
+}
+
 type APIVersionsResponseBody struct {
 	GenericResponseBody
-	ApiVersions []int16 `json:"api_versions"`
-	TagBuffer   []byte  `json:"tag_buffer"`
+	ApiVersions []ApiVersion `json:"api_versions"`
+	TagBuffer   []byte       `json:"tag_buffer"`
 }
 
 func NewAPIVersionsResponseBody() *APIVersionsResponseBody {
@@ -46,7 +52,9 @@ func NewAPIVersionsResponseBody() *APIVersionsResponseBody {
 }
 
 func (b *APIVersionsResponseBody) ProcessRequest(request *Request) {
-	b.ApiVersions = []int16{0, 4}
+	b.ApiVersions = []ApiVersion{
+		{ApiKey: ApiVersionsKey, MinVersion: 0, MaxVersion: 4},
+	}
 }
 
 func (b *APIVersionsResponseBody) Encode() []byte {
@@ -64,9 +72,13 @@ func (b *APIVersionsResponseBody) Encode() []byte {
 	buf[offset] = byte(apiVersionsLen + 1)
 	offset += 1
 
-	// ApiVersions array
+	// ApiVersions array (each entry: ApiKey, MinVersion, MaxVersion)
 	for _, version := range b.ApiVersions {
-		binary.BigEndian.PutUint16(buf[offset:offset+2], uint16(version))
+		binary.BigEndian.PutUint16(buf[offset:offset+2], uint16(version.ApiKey))
+		offset += 2
+		binary.BigEndian.PutUint16(buf[offset:offset+2], uint16(version.MinVersion))
+		offset += 2
+		binary.BigEndian.PutUint16(buf[offset:offset+2], uint16(version.MaxVersion))
 		offset += 2
 	}
 
