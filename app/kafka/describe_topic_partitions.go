@@ -186,10 +186,10 @@ func (b *DescribeTopicPartitionsResponseBody) Encode() []byte {
 	}
 
 	// Next Cursor
-	buf = append(buf, byte(b.NextCursor))
+	buf = append(buf, 0xff)
 
 	// Tag Buffer
-	buf = append(buf, 0)
+	buf = append(buf, 0x00)
 
 	return buf
 }
