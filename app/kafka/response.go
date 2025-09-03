@@ -79,11 +79,11 @@ func ProcessRequest(request *Request) (*Response, error) {
 	// 2) Set response header fields
 	response.Header.CorrelationID = request.Header.CorrelationID
 
-	fmt.Println("Processing request with ApiKey:", request.Header, request.Body)
+	fmt.Printf("Request Body: %+v\n", request.Header)
 
 	// 3) Determine response body type
-	switch request.Header.ApiKey {
-	case ApiVersionsKey:
+	switch {
+	case request.Header.ApiKey == ApiVersionsKey && request.Header.ApiVersion == 4:
 		body := NewAPIVersionsResponseBody()
 		body.ProcessRequest(request)
 		response.Body = body
