@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"net"
 	"os"
 
@@ -25,33 +24,6 @@ func main() {
 			fmt.Println("accept error:", err)
 			continue
 		}
-		go handleConnection(conn)
-	}
-}
-
-func handleConnection(conn net.Conn) {
-	defer conn.Close()
-
-	for {
-		request, err := kafka.DecodeRequest(conn)
-		if err != nil {
-			if err == io.EOF {
-				break
-			}
-			fmt.Println("decode error:", err)
-			continue
-		}
-
-		response, err := kafka.ProcessRequest(request)
-		if err != nil {
-			fmt.Println("process error:", err)
-			continue
-		}
-
-		_, err = conn.Write(response.Encode())
-		if err != nil {
-			fmt.Println("write error:", err)
-			continue
-		}
+		go kafka.HandleConnection(conn)
 	}
 }

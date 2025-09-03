@@ -10,23 +10,26 @@ import (
 type Request struct {
 	Size   int32          `json:"message_size"`
 	Header *RequestHeader `json:"header"`
-	Body   []byte         `json:"body"`
+	Body   RequestBody    `json:"body"`
 }
 
 func NewRequest(size int32) *Request {
 	return &Request{
 		Size:   size,
 		Header: NewRequestHeader(),
-		Body:   make([]byte, 0),
+		Body:   nil,
 	}
 }
 
 func (r *Request) Encode() []byte {
-	buf := make([]byte, 4+int(r.Size))
+	buf := make([]byte, 4+int(r.Size)) // message_size + header + body
+
+	headerBytes := r.Header.Encode()
+	bodyBytes := r.Body.Encode()
 
 	binary.BigEndian.PutUint32(buf[0:4], uint32(r.Size))
-	copy(buf[4:12], r.Header.Encode())
-	copy(buf[12:], r.Body)
+	copy(buf[4:4+len(headerBytes)], headerBytes)
+	copy(buf[4+len(headerBytes):], bodyBytes)
 
 	return buf
 }
@@ -39,15 +42,22 @@ func (r *Request) Decode(data []byte) error {
 	if err := r.Header.Decode(data[0:8]); err != nil {
 		return err
 	}
-	r.Body = data[8:]
 
-	return nil
-}
-
-func (r *Request) Validate() error {
-	if r.Header.ApiVersion < 0 || r.Header.ApiVersion > 10 {
-		return fmt.Errorf("unsupported API version: %d", r.Header.ApiVersion)
+	switch r.Header.ApiKey {
+	case ApiVersionsKey:
+		body := NewAPIVersionsRequestBody()
+		if err := body.Decode(data[8:]); err != nil {
+			return err
+		}
+		r.Body = body
+	default:
+		body := NewGenericRequestBody()
+		if err := body.Decode(data[8:]); err != nil {
+			return err
+		}
+		r.Body = body
 	}
+
 	return nil
 }
 
@@ -79,6 +89,37 @@ func (h *RequestHeader) Decode(data []byte) error {
 	h.ApiKey = int16(binary.BigEndian.Uint16(data[0:2]))
 	h.ApiVersion = int16(binary.BigEndian.Uint16(data[2:4]))
 	h.CorrelationID = int32(binary.BigEndian.Uint32(data[4:8]))
+
+	return nil
+}
+
+type RequestBody interface {
+	Encode() []byte
+	Decode([]byte) error
+}
+
+type GenericRequestBody struct {
+	ClientID int16 `json:"client_id"`
+}
+
+func NewGenericRequestBody() *GenericRequestBody {
+	return &GenericRequestBody{}
+}
+
+func (b *GenericRequestBody) Encode() []byte {
+	buf := make([]byte, 2)
+
+	binary.BigEndian.PutUint16(buf[0:2], uint16(b.ClientID))
+
+	return buf
+}
+
+func (b *GenericRequestBody) Decode(data []byte) error {
+	if len(data) < 2 {
+		return fmt.Errorf("invalid generic request body length")
+	}
+
+	b.ClientID = int16(binary.BigEndian.Uint16(data[0:2]))
 
 	return nil
 }

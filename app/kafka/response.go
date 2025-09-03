@@ -7,25 +7,28 @@ import (
 type Response struct {
 	Size   int32           `json:"message_size"`
 	Header *ResponseHeader `json:"header"`
-	Body   []byte          `json:"body"`
+	Body   ResponseBody    `json:"body"`
 }
 
-func NewResponse(correlationID int32) *Response {
+func NewResponse() *Response {
 	return &Response{
 		Size:   0,
-		Header: NewResponseHeader(correlationID),
-		Body:   make([]byte, 0),
+		Header: NewResponseHeader(),
+		Body:   nil,
 	}
 }
 
 func (r *Response) Encode() []byte {
-	r.Size = 4 + int32(len(r.Body)) // header + body
+	headerBytes := r.Header.Encode()
+	bodyBytes := r.Body.Encode()
 
-	buf := make([]byte, 4+int(r.Size)) // message_size + header + body
+	r.Size = int32(len(headerBytes) + len(bodyBytes))
+
+	buf := make([]byte, 4+int(r.Size))
 
 	binary.BigEndian.PutUint32(buf[0:4], uint32(r.Size))
-	copy(buf[4:8], r.Header.Encode())
-	copy(buf[8:], r.Body)
+	copy(buf[4:4+len(headerBytes)], headerBytes)
+	copy(buf[4+len(headerBytes):], bodyBytes)
 
 	return buf
 }
@@ -34,10 +37,8 @@ type ResponseHeader struct {
 	CorrelationID int32 `json:"correlation_id"`
 }
 
-func NewResponseHeader(correlationID int32) *ResponseHeader {
-	return &ResponseHeader{
-		CorrelationID: correlationID,
-	}
+func NewResponseHeader() *ResponseHeader {
+	return &ResponseHeader{}
 }
 
 func (h *ResponseHeader) Encode() []byte {
@@ -48,14 +49,40 @@ func (h *ResponseHeader) Encode() []byte {
 	return buf
 }
 
+type ResponseBody interface {
+	Encode() []byte
+}
+
+type GenericResponseBody struct {
+	ErrorCode      int16 `json:"error_code"`
+	ThrottleTimeMs int32 `json:"throttle_time_ms"`
+}
+
+func NewGenericResponseBody(errorCode int16) *GenericResponseBody {
+	return &GenericResponseBody{
+		ErrorCode: errorCode,
+	}
+}
+
+func (b *GenericResponseBody) Encode() []byte {
+	buf := make([]byte, 6)
+	binary.BigEndian.PutUint16(buf[0:2], uint16(b.ErrorCode))
+	binary.BigEndian.PutUint32(buf[2:6], uint32(b.ThrottleTimeMs))
+	return buf
+}
+
 func ProcessRequest(request *Request) (*Response, error) {
 	// 1) Generate base response
-	response := NewResponse(request.Header.CorrelationID)
+	response := NewResponse()
 
-	// 2) Validate request
-	if err := request.Validate(); err != nil {
-		response.Body = []byte{0x00, 0x023}
-		return response, nil
+	// 2) Determine response body type
+	switch request.Header.ApiKey {
+	case ApiVersionsKey:
+		body := NewAPIVersionsResponseBody()
+		body.ProcessRequest(request)
+		response.Body = body
+	default:
+		response.Body = NewGenericResponseBody(35)
 	}
 
 	return response, nil
