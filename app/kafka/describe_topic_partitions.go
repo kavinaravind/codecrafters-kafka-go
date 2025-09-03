@@ -157,11 +157,19 @@ func (b *DescribeTopicPartitionsResponseBody) Encode() []byte {
 		// ID
 		buf = append(buf, topic.ID[:]...)
 
+		// Is Internal
+		buf = append(buf, byte(topic.IsInternal))
+
 		// Partitions
 		buf = append(buf, byte(len(topic.Partitions)+1))
 
-		// Tagged Fields for TopicResponse
-		buf = append(buf, 0) // 0 tags
+		// Authorized Operations
+		authOpsBuf := make([]byte, 4)
+		binary.BigEndian.PutUint32(authOpsBuf, uint32(topic.AuthorizedOperations))
+		buf = append(buf, authOpsBuf...)
+
+		// Tag Buffer
+		buf = append(buf, 0)
 	}
 
 	// Next Cursor
