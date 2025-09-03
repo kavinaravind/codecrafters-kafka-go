@@ -79,7 +79,8 @@ func ProcessRequest(request *Request) (*Response, error) {
 	// 2) Set response header fields
 	response.Header.CorrelationID = request.Header.CorrelationID
 
-	fmt.Printf("Request Body: %+v\n", request.Header)
+	fmt.Printf("Request Header: %+v\n", request.Header)
+	fmt.Printf("Request Body: %+v\n", request.Body)
 
 	// 3) Determine response body type
 	switch {
@@ -90,6 +91,9 @@ func ProcessRequest(request *Request) (*Response, error) {
 	default:
 		response.Body = NewGenericResponseBody(35)
 	}
+
+	fmt.Printf("Response Header: %+v\n", response.Header)
+	fmt.Printf("Response Body: %+v\n", response.Body)
 
 	return response, nil
 }
