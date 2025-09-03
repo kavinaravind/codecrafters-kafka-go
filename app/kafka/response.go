@@ -1,6 +1,8 @@
 package kafka
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+)
 
 type Response struct {
 	Size   int32           `json:"message_size"`
@@ -17,7 +19,9 @@ func NewResponse(correlationID int32) *Response {
 }
 
 func (r *Response) Encode() []byte {
-	buf := make([]byte, 4+int(r.Size))
+	r.Size = 4 + int32(len(r.Body)) // header + body
+
+	buf := make([]byte, 4+int(r.Size)) // message_size + header + body
 
 	binary.BigEndian.PutUint32(buf[0:4], uint32(r.Size))
 	copy(buf[4:8], r.Header.Encode())
@@ -51,7 +55,6 @@ func ProcessRequest(request *Request) (*Response, error) {
 	// 2) Validate request
 	if err := request.Validate(); err != nil {
 		response.Body = []byte{0x00, 0x023}
-		response.Size = 4 + int32(len(response.Body))
 		return response, nil
 	}
 
