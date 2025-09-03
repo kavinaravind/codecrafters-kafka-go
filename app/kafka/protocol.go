@@ -20,12 +20,3 @@ func encodeCompactString(s string) []byte {
 	buf = append(buf, strBytes...)
 	return buf
 }
-
-func encodeCompactStringArray(arr []string) []byte {
-	buf := make([]byte, 0)
-	buf = append(buf, byte(len(arr)+1))
-	for _, s := range arr {
-		buf = append(buf, encodeCompactString(s)...)
-	}
-	return buf
-}
