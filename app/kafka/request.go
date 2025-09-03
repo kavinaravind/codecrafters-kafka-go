@@ -22,33 +22,40 @@ func NewRequest(size int32) *Request {
 }
 
 func (r *Request) Encode() []byte {
-	buf := make([]byte, 4+int(r.Size)) // message_size + header + body
-
 	headerBytes := r.Header.Encode()
 	bodyBytes := r.Body.Encode()
 
-	binary.BigEndian.PutUint32(buf[0:4], uint32(r.Size))
+	totalSize := len(headerBytes) + len(bodyBytes)
+
+	buf := make([]byte, 4+totalSize)
+
+	binary.BigEndian.PutUint32(buf[0:4], uint32(totalSize))
 	copy(buf[4:4+len(headerBytes)], headerBytes)
 	copy(buf[4+len(headerBytes):], bodyBytes)
 
 	return buf
 }
 
-const headerSize = 8
-
 func (r *Request) Decode(data []byte) error {
-	if len(data) < headerSize {
+	if len(data) < 8 {
 		return fmt.Errorf("invalid request length")
 	}
 
-	if err := r.Header.Decode(data[:headerSize]); err != nil {
+	offset, err := r.Header.Decode(data)
+	if err != nil {
 		return err
 	}
 
-	bodyData := data[headerSize:]
+	bodyData := data[offset:]
 	switch r.Header.ApiKey {
 	case ApiVersionsKey:
 		body := NewAPIVersionsRequestBody()
+		if err := body.Decode(bodyData); err != nil {
+			return err
+		}
+		r.Body = body
+	case DescribeTopicPartitionsKey:
+		body := NewDescribeTopicPartitionsRequestBody()
 		if err := body.Decode(bodyData); err != nil {
 			return err
 		}
@@ -78,52 +85,60 @@ func NewRequestHeader() *RequestHeader {
 
 func (h *RequestHeader) Encode() []byte {
 	buf := make([]byte, 8)
+
 	binary.BigEndian.PutUint16(buf[0:2], uint16(h.ApiKey))
 	binary.BigEndian.PutUint16(buf[2:4], uint16(h.ApiVersion))
 	binary.BigEndian.PutUint32(buf[4:8], uint32(h.CorrelationID))
 
-	// Encode ClientID as Kafka compact string
-	strBytes := []byte(h.ClientID)
-	length := len(strBytes) + 1
-	buf = append(buf, byte(length))
-	buf = append(buf, strBytes...)
+	buf = append(buf, encodeCompactString(h.ClientID)...)
+	buf = append(buf, encodeByteArray(h.TagBuffer)...)
 
-	// TagBuffer: always starts with a varint (1 byte) for number of tagged fields
-	buf = append(buf, 0) // zero tagged fields
-	buf = append(buf, h.TagBuffer...)
 	return buf
 }
 
-func (h *RequestHeader) Decode(data []byte) error {
+func (h *RequestHeader) Decode(data []byte) (int, error) {
 	if len(data) < 8 {
-		return fmt.Errorf("invalid header length")
+		return 0, fmt.Errorf("invalid header length")
 	}
 
 	h.ApiKey = int16(binary.BigEndian.Uint16(data[0:2]))
 	h.ApiVersion = int16(binary.BigEndian.Uint16(data[2:4]))
 	h.CorrelationID = int32(binary.BigEndian.Uint32(data[4:8]))
 
-	// Decode ClientID as Kafka compact string
 	if len(data) == 8 {
-		h.ClientID = ""
-		h.TagBuffer = nil
-		return nil
+		return 8, nil
 	}
-	length := int(data[8])
+
+	if len(data) < 10 {
+		return 10, fmt.Errorf("not enough bytes for client id length")
+	}
+
+	// ClientID
+	length := int(binary.BigEndian.Uint16(data[8:10]))
 	if length == 0 {
 		h.ClientID = ""
 		h.TagBuffer = nil
-		return nil
+		return 10, nil
 	}
-	if len(data) < 8+length+1 {
-		return fmt.Errorf("not enough bytes for client id and tag section in header")
+	if len(data) < 10+length {
+		return 10, fmt.Errorf("not enough bytes for client id string")
 	}
-	h.ClientID = string(data[9 : 8+length])
-	// TagBuffer: starts after compact string and tag section (1 byte)
-	tagSectionOffset := 8 + length
-	// skip tag count byte (data[tagSectionOffset])
-	h.TagBuffer = data[tagSectionOffset+1:]
-	return nil
+	h.ClientID = string(data[10 : 10+length])
+
+	// TagBuffer
+	offset := 10 + length
+	if len(data) < offset+1 {
+		return offset, fmt.Errorf("missing tag section in header")
+	}
+	tagCount := int(data[offset])
+	offset++
+	if len(data) < offset+tagCount {
+		return offset, fmt.Errorf("not enough bytes for tag buffer")
+	}
+	h.TagBuffer = data[offset : offset+tagCount]
+	offset += tagCount
+
+	return offset, nil
 }
 
 type RequestBody interface {
@@ -140,16 +155,8 @@ func NewGenericRequestBody() *GenericRequestBody {
 }
 
 func (b *GenericRequestBody) Encode() []byte {
-	// Kafka compact string: varint length (len+1), then UTF-8 bytes
-	strBytes := []byte(b.ClientID)
-	length := len(strBytes) + 1
-
-	buf := make([]byte, 0, length+1)
-
-	// Write length as varint (single byte for small strings)
-	buf = append(buf, byte(length))
-	buf = append(buf, strBytes...)
-
+	buf := make([]byte, 0)
+	buf = append(buf, encodeCompactString(b.ClientID)...)
 	return buf
 }
 

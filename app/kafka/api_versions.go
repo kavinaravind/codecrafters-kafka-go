@@ -5,6 +5,12 @@ import (
 	"fmt"
 )
 
+type ApiVersion struct {
+	ApiKey     int16
+	MinVersion int16
+	MaxVersion int16
+}
+
 type APIVersionsRequestBody struct {
 	GenericRequestBody
 	ClientSoftwareVersion string `json:"client_software_version"`
@@ -50,12 +56,6 @@ func (b *APIVersionsRequestBody) Decode(data []byte) error {
 	return nil
 }
 
-type ApiVersion struct {
-	ApiKey     int16
-	MinVersion int16
-	MaxVersion int16
-}
-
 type APIVersionsResponseBody struct {
 	GenericResponseBody
 	ApiVersions []ApiVersion `json:"api_versions"`
@@ -69,7 +69,7 @@ func NewAPIVersionsResponseBody() *APIVersionsResponseBody {
 func (b *APIVersionsResponseBody) ProcessRequest(request *Request) {
 	b.ApiVersions = []ApiVersion{
 		{ApiKey: ApiVersionsKey, MinVersion: 0, MaxVersion: 4},
-		{ApiKey: 75, MinVersion: 0, MaxVersion: 0}, // DescribeTopicPartitions API
+		{ApiKey: DescribeTopicPartitionsKey, MinVersion: 0, MaxVersion: 0},
 	}
 }
 

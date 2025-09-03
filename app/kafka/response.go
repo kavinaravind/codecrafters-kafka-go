@@ -35,7 +35,8 @@ func (r *Response) Encode() []byte {
 }
 
 type ResponseHeader struct {
-	CorrelationID int32 `json:"correlation_id"`
+	CorrelationID int32  `json:"correlation_id"`
+	TagBuffer     []byte `json:"tag_buffer"`
 }
 
 func NewResponseHeader() *ResponseHeader {
@@ -46,6 +47,9 @@ func (h *ResponseHeader) Encode() []byte {
 	buf := make([]byte, 4)
 
 	binary.BigEndian.PutUint32(buf[0:4], uint32(h.CorrelationID))
+
+	buf = append(buf, 0)
+	buf = append(buf, h.TagBuffer...)
 
 	return buf
 }
@@ -86,6 +90,10 @@ func ProcessRequest(request *Request) (*Response, error) {
 	switch {
 	case request.Header.ApiKey == ApiVersionsKey && request.Header.ApiVersion == 4:
 		body := NewAPIVersionsResponseBody()
+		body.ProcessRequest(request)
+		response.Body = body
+	case request.Header.ApiKey == DescribeTopicPartitionsKey && request.Header.ApiVersion == 0:
+		body := NewDescribeTopicPartitionsResponseBody()
 		body.ProcessRequest(request)
 		response.Body = body
 	default:
