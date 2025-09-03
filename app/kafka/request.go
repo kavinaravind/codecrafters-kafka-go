@@ -65,9 +65,11 @@ func (r *Request) Decode(data []byte) error {
 }
 
 type RequestHeader struct {
-	ApiKey        int16 `json:"request_api_key"`
-	ApiVersion    int16 `json:"request_api_version"`
-	CorrelationID int32 `json:"correlation_id"`
+	ApiKey        int16  `json:"request_api_key"`
+	ApiVersion    int16  `json:"request_api_version"`
+	CorrelationID int32  `json:"correlation_id"`
+	ClientID      string `json:"client_id"`
+	TagBuffer     []byte `json:"tag_buffer"`
 }
 
 func NewRequestHeader() *RequestHeader {
@@ -76,11 +78,19 @@ func NewRequestHeader() *RequestHeader {
 
 func (h *RequestHeader) Encode() []byte {
 	buf := make([]byte, 8)
-
 	binary.BigEndian.PutUint16(buf[0:2], uint16(h.ApiKey))
 	binary.BigEndian.PutUint16(buf[2:4], uint16(h.ApiVersion))
 	binary.BigEndian.PutUint32(buf[4:8], uint32(h.CorrelationID))
 
+	// Encode ClientID as Kafka compact string
+	strBytes := []byte(h.ClientID)
+	length := len(strBytes) + 1
+	buf = append(buf, byte(length))
+	buf = append(buf, strBytes...)
+
+	// TagBuffer: always starts with a varint (1 byte) for number of tagged fields
+	buf = append(buf, 0) // zero tagged fields
+	buf = append(buf, h.TagBuffer...)
 	return buf
 }
 
@@ -93,6 +103,26 @@ func (h *RequestHeader) Decode(data []byte) error {
 	h.ApiVersion = int16(binary.BigEndian.Uint16(data[2:4]))
 	h.CorrelationID = int32(binary.BigEndian.Uint32(data[4:8]))
 
+	// Decode ClientID as Kafka compact string
+	if len(data) == 8 {
+		h.ClientID = ""
+		h.TagBuffer = nil
+		return nil
+	}
+	length := int(data[8])
+	if length == 0 {
+		h.ClientID = ""
+		h.TagBuffer = nil
+		return nil
+	}
+	if len(data) < 8+length+1 {
+		return fmt.Errorf("not enough bytes for client id and tag section in header")
+	}
+	h.ClientID = string(data[9 : 8+length])
+	// TagBuffer: starts after compact string and tag section (1 byte)
+	tagSectionOffset := 8 + length
+	// skip tag count byte (data[tagSectionOffset])
+	h.TagBuffer = data[tagSectionOffset+1:]
 	return nil
 }
 
