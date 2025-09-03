@@ -75,7 +75,10 @@ func ProcessRequest(request *Request) (*Response, error) {
 	// 1) Generate base response
 	response := NewResponse()
 
-	// 2) Determine response body type
+	// 2) Set response header fields
+	response.Header.CorrelationID = request.Header.CorrelationID
+
+	// 3) Determine response body type
 	switch request.Header.ApiKey {
 	case ApiVersionsKey:
 		body := NewAPIVersionsResponseBody()

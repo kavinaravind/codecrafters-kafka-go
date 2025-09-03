@@ -50,21 +50,19 @@ func (b *APIVersionsResponseBody) ProcessRequest(request *Request) {
 }
 
 func (b *APIVersionsResponseBody) Encode() []byte {
-	// ErrorCode (2 bytes), ApiVersions array (4 bytes length + 2*N), ThrottleTimeMs (4 bytes), TagBuffer (variable)
 	apiVersionsLen := len(b.ApiVersions)
-	bufLen := 2 + 4 + apiVersionsLen*2 + 4 + len(b.TagBuffer)
+	bufLen := 2 + 1 + apiVersionsLen*2 + 4 + len(b.TagBuffer)
 
 	buf := make([]byte, bufLen)
-
 	offset := 0
 
 	// ErrorCode
 	binary.BigEndian.PutUint16(buf[offset:offset+2], uint16(b.ErrorCode))
 	offset += 2
 
-	// ApiVersions array length (int32)
-	binary.BigEndian.PutUint32(buf[offset:offset+4], uint32(apiVersionsLen))
-	offset += 4
+	// ApiVersions compact array length (varint, 1 byte for small N)
+	buf[offset] = byte(apiVersionsLen + 1)
+	offset += 1
 
 	// ApiVersions array
 	for _, version := range b.ApiVersions {
