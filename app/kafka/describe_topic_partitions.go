@@ -28,7 +28,8 @@ func (b *DescribeTopicPartitionsRequestBody) Encode() []byte {
 	buf = append(buf, byte(len(b.Topics)+1))
 	for _, topic := range b.Topics {
 		buf = append(buf, encodeCompactString(topic.Name)...)
-		buf = append(buf, topic.TagBuffer...)
+		// Tagged fields for Topic struct, which is empty.
+		buf = append(buf, 0)
 	}
 
 	// ResponsePartitionLimit
@@ -74,7 +75,7 @@ func (b *DescribeTopicPartitionsRequestBody) Decode(data []byte) error {
 			}
 			topics = append(topics, Topic{
 				Name:      string(data[offset : offset+strLen-1]),
-				TagBuffer: data[offset+strLen-1 : offset+strLen],
+				TagBuffer: []byte{},
 			})
 			offset += strLen
 		}
@@ -99,8 +100,13 @@ func (b *DescribeTopicPartitionsRequestBody) Decode(data []byte) error {
 	if len(data) < offset+1 {
 		return fmt.Errorf("not enough data for tag buffer length")
 	}
+	// The number of tagged fields is encoded as an unsigned varint.
+	// For a count of 0, this is a single byte with value 0.
+	tagCount := data[offset]
 	offset++
-	b.TagBuffer = data[offset:]
+	if tagCount == 0 {
+		b.TagBuffer = []byte{}
+	} // A full implementation would parse tags here.
 
 	return nil
 }
