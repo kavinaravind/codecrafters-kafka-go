@@ -2,6 +2,7 @@ package kafka
 
 import (
 	"encoding/binary"
+	"fmt"
 )
 
 type Response struct {
@@ -78,12 +79,12 @@ func ProcessRequest(request *Request) (*Response, error) {
 	// 2) Set response header fields
 	response.Header.CorrelationID = request.Header.CorrelationID
 
-	// fmt.Printf("Request Header: %+v\n", request.Header)
-	// fmt.Printf("Request Body: %+v\n", request.Body)
+	fmt.Printf("Request Header: %+v\n", request.Header)
+	fmt.Printf("Request Body: %+v\n", request.Body)
 
 	// 3) Determine response body type
 	switch {
-	case (request.Header.ApiKey == ApiVersionsKey || request.Header.ApiKey == DescribeTopicPartitionsKey) && request.Header.ApiVersion == 4:
+	case request.Header.ApiKey == ApiVersionsKey && request.Header.ApiVersion == 4:
 		body := NewAPIVersionsResponseBody()
 		body.ProcessRequest(request)
 		response.Body = body
@@ -91,8 +92,8 @@ func ProcessRequest(request *Request) (*Response, error) {
 		response.Body = NewGenericResponseBody(35)
 	}
 
-	// fmt.Printf("Response Header: %+v\n", response.Header)
-	// fmt.Printf("Response Body: %+v\n", response.Body)
+	fmt.Printf("Response Header: %+v\n", request.Header)
+	fmt.Printf("Response Body: %+v\n", request.Body)
 
 	return response, nil
 }

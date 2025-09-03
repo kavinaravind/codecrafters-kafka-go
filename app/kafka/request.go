@@ -47,7 +47,7 @@ func (r *Request) Decode(data []byte) error {
 
 	bodyData := data[headerSize:]
 	switch r.Header.ApiKey {
-	case ApiVersionsKey, DescribeTopicPartitionsKey:
+	case ApiVersionsKey:
 		body := NewAPIVersionsRequestBody()
 		if err := body.Decode(bodyData); err != nil {
 			return err
