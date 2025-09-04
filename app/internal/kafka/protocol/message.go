@@ -5,14 +5,21 @@ import (
 	"fmt"
 )
 
+// RequestBody represents the body of a Kafka request message.
+type RequestBody interface {
+	Encode() []byte
+	Decode([]byte) error
+}
+
 // Request represents a Kafka request message.
 type Request struct {
 	Size      int32          `json:"message_size"`
 	Header    *RequestHeader `json:"header"`
 	Body      RequestBody    `json:"body"`
-	BodyBytes []byte         `json:"-"` // Raw body bytes for deferred decoding
+	BodyBytes []byte         `json:"-"`
 }
 
+// NewRequest creates a new Request with the given size.
 func NewRequest(size int32) *Request {
 	return &Request{
 		Size:   size,
@@ -35,6 +42,7 @@ func (r *Request) Decode(data []byte) error {
 	return nil
 }
 
+// RequestHeader represents the header of a Kafka request message.
 type RequestHeader struct {
 	ApiKey        int16  `json:"request_api_key"`
 	ApiVersion    int16  `json:"request_api_version"`
@@ -43,10 +51,12 @@ type RequestHeader struct {
 	TagBuffer     []byte `json:"tag_buffer"`
 }
 
+// NewRequestHeader creates a new RequestHeader.
 func NewRequestHeader() *RequestHeader {
 	return &RequestHeader{}
 }
 
+// Decode decodes the request header from the given byte slice.
 func (h *RequestHeader) Decode(data []byte) (int, error) {
 	if len(data) < 8 {
 		return 0, fmt.Errorf("invalid header length")
@@ -92,9 +102,9 @@ func (h *RequestHeader) Decode(data []byte) (int, error) {
 	return offset, nil
 }
 
-type RequestBody interface {
+// ResponseBody represents the body of a Kafka response message.
+type ResponseBody interface {
 	Encode() []byte
-	Decode([]byte) error
 }
 
 // Response represents a Kafka response message.
@@ -104,6 +114,7 @@ type Response struct {
 	Body   ResponseBody    `json:"body"`
 }
 
+// NewResponse creates a new Response with the given size.
 func NewResponse() *Response {
 	return &Response{
 		Size:   0,
@@ -112,6 +123,7 @@ func NewResponse() *Response {
 	}
 }
 
+// Encode encodes the response into a byte slice.
 func (r *Response) Encode() []byte {
 	headerBytes := r.Header.Encode()
 	bodyBytes := r.Body.Encode()
@@ -127,15 +139,18 @@ func (r *Response) Encode() []byte {
 	return buf
 }
 
+// ResponseHeader represents the header of a Kafka response message.
 type ResponseHeader struct {
 	CorrelationID int32  `json:"correlation_id"`
 	TagBuffer     []byte `json:"tag_buffer"`
 }
 
+// NewResponseHeader creates a new ResponseHeader.
 func NewResponseHeader() *ResponseHeader {
 	return &ResponseHeader{}
 }
 
+// Encode encodes the response header into a byte slice.
 func (h *ResponseHeader) Encode() []byte {
 	buf := make([]byte, 4)
 
@@ -145,8 +160,4 @@ func (h *ResponseHeader) Encode() []byte {
 	buf = append(buf, h.TagBuffer...)
 
 	return buf
-}
-
-type ResponseBody interface {
-	Encode() []byte
 }

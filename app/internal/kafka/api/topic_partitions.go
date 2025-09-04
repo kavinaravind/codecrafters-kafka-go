@@ -7,11 +7,13 @@ import (
 	"github.com/codecrafters-io/kafka-starter-go/app/internal/kafka/util"
 )
 
+// Topic represents a topic with its name and associated tag buffer.
 type Topic struct {
 	Name      string `json:"name"`
 	TagBuffer []byte `json:"tag_buffer"`
 }
 
+// DescribeTopicPartitionsRequestBody represents the request body for the DescribeTopicPartitions Kafka API.
 type DescribeTopicPartitionsRequestBody struct {
 	Topics                 []Topic
 	ResponsePartitionLimit int32
@@ -19,10 +21,12 @@ type DescribeTopicPartitionsRequestBody struct {
 	TagBuffer              []byte
 }
 
+// NewDescribeTopicPartitionsRequestBody creates a new DescribeTopicPartitionsRequestBody instance.
 func NewDescribeTopicPartitionsRequestBody() *DescribeTopicPartitionsRequestBody {
 	return &DescribeTopicPartitionsRequestBody{}
 }
 
+// Encode encodes the DescribeTopicPartitionsRequestBody into a byte slice.
 func (b *DescribeTopicPartitionsRequestBody) Encode() []byte {
 	buf := make([]byte, 0)
 
@@ -49,6 +53,7 @@ func (b *DescribeTopicPartitionsRequestBody) Encode() []byte {
 	return buf
 }
 
+// Decode decodes the byte slice into the DescribeTopicPartitionsRequestBody.
 func (b *DescribeTopicPartitionsRequestBody) Decode(data []byte) error {
 	offset := 0
 
@@ -117,6 +122,7 @@ func (b *DescribeTopicPartitionsRequestBody) Decode(data []byte) error {
 	return nil
 }
 
+// TopicResponse represents the response information for a single topic.
 type TopicResponse struct {
 	ErrorCode            int16
 	Name                 string
@@ -127,6 +133,7 @@ type TopicResponse struct {
 	TagBuffer            []byte
 }
 
+// DescribeTopicPartitionsResponseBody represents the response body for the DescribeTopicPartitions Kafka API.
 type DescribeTopicPartitionsResponseBody struct {
 	ThrottleTimeMs int32
 	Topics         []TopicResponse
@@ -134,10 +141,12 @@ type DescribeTopicPartitionsResponseBody struct {
 	TagBuffer      []byte
 }
 
+// NewDescribeTopicPartitionsResponseBody creates a new DescribeTopicPartitionsResponseBody instance.
 func NewDescribeTopicPartitionsResponseBody() *DescribeTopicPartitionsResponseBody {
 	return &DescribeTopicPartitionsResponseBody{}
 }
 
+// ProcessRequest processes the DescribeTopicPartitionsRequestBody and populates the response with placeholder data.
 func (b *DescribeTopicPartitionsResponseBody) ProcessRequest(request *DescribeTopicPartitionsRequestBody) {
 	b.Topics = make([]TopicResponse, len(request.Topics))
 	for i, topic := range request.Topics {
@@ -150,6 +159,7 @@ func (b *DescribeTopicPartitionsResponseBody) ProcessRequest(request *DescribeTo
 	}
 }
 
+// Encode encodes the DescribeTopicPartitionsResponseBody into a byte slice.
 func (b *DescribeTopicPartitionsResponseBody) Encode() []byte {
 	buf := make([]byte, 0)
 

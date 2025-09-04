@@ -5,36 +5,37 @@ import (
 	"fmt"
 
 	"github.com/codecrafters-io/kafka-starter-go/app/internal/kafka/protocol"
+	"github.com/codecrafters-io/kafka-starter-go/app/internal/kafka/util"
 )
 
+// ApiVersion represents a single API version entry in the ApiVersions response.
 type ApiVersion struct {
 	ApiKey     int16
 	MinVersion int16
 	MaxVersion int16
 }
 
+// APIVersionsRequestBody represents the request body for the APIVersions Kafka API.
 type APIVersionsRequestBody struct {
 	ClientSoftwareVersion string `json:"client_software_version"`
 	TagBuffer             []byte `json:"tag_buffer"`
 }
 
+// NewAPIVersionsRequestBody creates a new APIVersionsRequestBody instance.
 func NewAPIVersionsRequestBody() *APIVersionsRequestBody {
 	return &APIVersionsRequestBody{}
 }
 
+// Encode encodes the APIVersionsRequestBody into a byte slice.
 func (b *APIVersionsRequestBody) Encode() []byte {
-	// Encode ClientSoftwareVersion as compact string
-	strBytes := []byte(b.ClientSoftwareVersion)
-	length := len(strBytes) + 1
-	buf := make([]byte, 0, length+1+len(b.TagBuffer))
-	buf = append(buf, byte(length))
-	buf = append(buf, strBytes...)
+	buf := util.EncodeCompactString(b.ClientSoftwareVersion)
 	// Tag section: always starts with a varint (1 byte) for number of tagged fields
 	buf = append(buf, 0) // zero tagged fields
 	buf = append(buf, b.TagBuffer...)
 	return buf
 }
 
+// Decode decodes the byte slice into the APIVersionsRequestBody.
 func (b *APIVersionsRequestBody) Decode(data []byte) error {
 	if len(data) < 1 {
 		return fmt.Errorf("invalid API versions request body length")
@@ -57,27 +58,29 @@ func (b *APIVersionsRequestBody) Decode(data []byte) error {
 	return nil
 }
 
+// APIVersionsResponseBody represents the response body for the APIVersions Kafka API.
 type APIVersionsResponseBody struct {
 	GenericResponseBody
 	ApiVersions []ApiVersion `json:"api_versions"`
 	TagBuffer   []byte       `json:"tag_buffer"`
 }
 
+// NewAPIVersionsResponseBody creates a new APIVersionsResponseBody instance with default supported versions.
 func NewAPIVersionsResponseBody() *APIVersionsResponseBody {
 	return &APIVersionsResponseBody{
 		ApiVersions: []ApiVersion{
 			{ApiKey: protocol.ApiVersionsKey, MinVersion: 0, MaxVersion: 4},
-			{ApiKey: protocol.DescribeTopicPartitionsKey, MinVersion: 0, MaxVersion: 0},
+			{ApiKey: protocol.ApiDescribeTopicPartitionsKey, MinVersion: 0, MaxVersion: 0},
 		},
 	}
 }
 
-func (b *APIVersionsResponseBody) ProcessRequest(request *protocol.Request) {
-	// This method can be used for more complex logic based on the request in the future.
-}
+// ProcessRequest processes the APIVersions request and populates the response body.
+func (b *APIVersionsResponseBody) ProcessRequest(request *protocol.Request) {}
 
+// Encode encodes the APIVersionsResponseBody into a byte slice.
 func (b *APIVersionsResponseBody) Encode() []byte {
-	buf := make([]byte, 0, 64) // Start with a reasonable capacity
+	buf := make([]byte, 0, 64)
 
 	// ErrorCode
 	errBuf := make([]byte, 2)

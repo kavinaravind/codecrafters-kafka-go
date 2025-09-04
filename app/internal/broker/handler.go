@@ -4,12 +4,14 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"log"
 	"net"
 
 	"github.com/codecrafters-io/kafka-starter-go/app/internal/kafka/api"
 	"github.com/codecrafters-io/kafka-starter-go/app/internal/kafka/protocol"
 )
 
+// HandleConnection handles an incoming Kafka protocol connection.
 func HandleConnection(conn net.Conn) {
 	defer conn.Close()
 
@@ -19,24 +21,31 @@ func HandleConnection(conn net.Conn) {
 			if err == io.EOF {
 				break
 			}
-			fmt.Println("decode error:", err)
+			log.Printf("decode error: %v", err)
 			continue
 		}
 
 		response, err := processRequest(request)
 		if err != nil {
-			fmt.Println("process error:", err)
+			log.Printf("process error: %v", err)
 			continue
 		}
 
-		_, err = conn.Write(response.Encode())
+		encodedResponse, err := encodeResponse(response)
 		if err != nil {
-			fmt.Println("write error:", err)
+			log.Printf("encode error: %v", err)
+			continue
+		}
+
+		_, err = conn.Write(encodedResponse)
+		if err != nil {
+			log.Printf("write error: %v", err)
 			continue
 		}
 	}
 }
 
+// decodeRequest reads from the connection and decodes a Kafka request.
 func decodeRequest(conn net.Conn) (*protocol.Request, error) {
 	sizeBuf := make([]byte, 4)
 	if _, err := io.ReadFull(conn, sizeBuf); err != nil {
@@ -48,13 +57,12 @@ func decodeRequest(conn net.Conn) (*protocol.Request, error) {
 		return nil, fmt.Errorf("invalid message size: %d", messageSize)
 	}
 
-	request := protocol.NewRequest(messageSize)
-
 	msgBuf := make([]byte, messageSize)
 	if _, err := io.ReadFull(conn, msgBuf); err != nil {
 		return nil, err
 	}
 
+	request := protocol.NewRequest(messageSize)
 	if err := request.Decode(msgBuf); err != nil {
 		return nil, err
 	}
@@ -62,6 +70,7 @@ func decodeRequest(conn net.Conn) (*protocol.Request, error) {
 	return request, nil
 }
 
+// processRequest processes a Kafka request and generates an appropriate response.
 func processRequest(request *protocol.Request) (*protocol.Response, error) {
 	response := protocol.NewResponse()
 	response.Header.CorrelationID = request.Header.CorrelationID
@@ -69,27 +78,36 @@ func processRequest(request *protocol.Request) (*protocol.Response, error) {
 	switch request.Header.ApiKey {
 	case protocol.ApiVersionsKey:
 		reqBody := api.NewAPIVersionsRequestBody()
-		if err := reqBody.Decode(request.BodyBytes); err != nil {
+		err := reqBody.Decode(request.BodyBytes)
+		if err != nil {
 			return nil, fmt.Errorf("error decoding ApiVersions request body: %w", err)
 		}
-		request.Body = reqBody
 
 		respBody := api.NewAPIVersionsResponseBody()
 		respBody.ProcessRequest(request)
+
+		request.Body = reqBody
 		response.Body = respBody
-	case protocol.DescribeTopicPartitionsKey:
+	case protocol.ApiDescribeTopicPartitionsKey:
 		reqBody := api.NewDescribeTopicPartitionsRequestBody()
-		if err := reqBody.Decode(request.BodyBytes); err != nil {
+		err := reqBody.Decode(request.BodyBytes)
+		if err != nil {
 			return nil, fmt.Errorf("error decoding DescribeTopicPartitions request body: %w", err)
 		}
-		request.Body = reqBody
 
 		respBody := api.NewDescribeTopicPartitionsResponseBody()
 		respBody.ProcessRequest(reqBody)
+
+		request.Body = reqBody
 		response.Body = respBody
 	default:
 		response.Body = api.NewGenericResponseBody(35) // UNSUPPORTED_VERSION
 	}
 
 	return response, nil
+}
+
+// encodeResponse encodes a Kafka response into bytes.
+func encodeResponse(response *protocol.Response) ([]byte, error) {
+	return response.Encode(), nil
 }
