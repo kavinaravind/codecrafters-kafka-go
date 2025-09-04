@@ -77,36 +77,35 @@ func decodeRequest(conn net.Conn) (*protocol.Request, error) {
 func processRequest(request *protocol.Request) (*protocol.Response, error) {
 	response := protocol.NewResponse()
 
-	switch {
-	case request.Header.ApiKey == protocol.ApiVersionsKey:
+	response.Header.CorrelationID = request.Header.CorrelationID
+
+	switch request.Header.ApiKey {
+	case protocol.ApiVersionsKey:
 		reqBody := api.NewAPIVersionsRequestBody()
 		err := reqBody.Decode(request.BodyBytes)
 		if err != nil {
 			return nil, fmt.Errorf("error decoding ApiVersions request body: %w", err)
 		}
 		request.Body = reqBody
-
 		respBody := api.NewAPIVersionsResponseBody()
 		respBody.ProcessRequest(reqBody)
-
-		response.Header.CorrelationID = request.Header.CorrelationID
 		response.Header.TagBuffer = nil
-
 		response.Body = respBody
-	case request.Header.ApiKey == protocol.ApiDescribeTopicPartitionsKey && request.Header.ApiVersion <= 4:
+	case protocol.ApiDescribeTopicPartitionsKey:
+		if request.Header.ApiVersion < 0 || request.Header.ApiVersion > 4 {
+			response.Body = api.NewGenericResponseBody(35) // UNSUPPORTED_VERSION
+			break
+		}
+
 		reqBody := api.NewDescribeTopicPartitionsRequestBody()
 		err := reqBody.Decode(request.BodyBytes)
 		if err != nil {
 			return nil, fmt.Errorf("error decoding DescribeTopicPartitions request body: %w", err)
 		}
 		request.Body = reqBody
-
 		respBody := api.NewDescribeTopicPartitionsResponseBody()
 		respBody.ProcessRequest(reqBody)
-
-		response.Header.CorrelationID = request.Header.CorrelationID
 		response.Header.TagBuffer = []byte{}
-
 		response.Body = respBody
 	default:
 		response.Body = api.NewGenericResponseBody(35) // UNSUPPORTED_VERSION
