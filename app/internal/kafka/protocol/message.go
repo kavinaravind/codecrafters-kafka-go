@@ -115,10 +115,10 @@ type Response struct {
 }
 
 // NewResponse creates a new Response with the given size.
-func NewResponse(correlationID int32) *Response {
+func NewResponse() *Response {
 	return &Response{
 		Size:   0,
-		Header: NewResponseHeader(correlationID),
+		Header: NewResponseHeader(),
 		Body:   nil,
 	}
 }
@@ -146,10 +146,8 @@ type ResponseHeader struct {
 }
 
 // NewResponseHeader creates a new ResponseHeader.
-func NewResponseHeader(correlationID int32) *ResponseHeader {
-	return &ResponseHeader{
-		CorrelationID: correlationID,
-	}
+func NewResponseHeader() *ResponseHeader {
+	return &ResponseHeader{}
 }
 
 // Encode encodes the response header into a byte slice.
@@ -158,8 +156,10 @@ func (h *ResponseHeader) Encode() []byte {
 
 	binary.BigEndian.PutUint32(buf[0:4], uint32(h.CorrelationID))
 
-	buf = append(buf, 0)
-	buf = append(buf, h.TagBuffer...)
+	if h.TagBuffer != nil {
+		buf = append(buf, 0)
+		buf = append(buf, h.TagBuffer...)
+	}
 
 	return buf
 }

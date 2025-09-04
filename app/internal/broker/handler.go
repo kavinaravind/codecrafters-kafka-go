@@ -75,7 +75,7 @@ func decodeRequest(conn net.Conn) (*protocol.Request, error) {
 
 // processRequest processes a Kafka request and generates an appropriate response.
 func processRequest(request *protocol.Request) (*protocol.Response, error) {
-	response := protocol.NewResponse(request.Header.CorrelationID)
+	response := protocol.NewResponse()
 
 	switch request.Header.ApiKey {
 	case protocol.ApiVersionsKey:
@@ -88,6 +88,10 @@ func processRequest(request *protocol.Request) (*protocol.Response, error) {
 
 		respBody := api.NewAPIVersionsResponseBody()
 		respBody.ProcessRequest(reqBody)
+
+		response.Header.CorrelationID = request.Header.CorrelationID
+		response.Header.TagBuffer = nil
+
 		response.Body = respBody
 	case protocol.ApiDescribeTopicPartitionsKey:
 		reqBody := api.NewDescribeTopicPartitionsRequestBody()
@@ -99,6 +103,10 @@ func processRequest(request *protocol.Request) (*protocol.Response, error) {
 
 		respBody := api.NewDescribeTopicPartitionsResponseBody()
 		respBody.ProcessRequest(reqBody)
+
+		response.Header.CorrelationID = request.Header.CorrelationID
+		response.Header.TagBuffer = []byte{}
+
 		response.Body = respBody
 	default:
 		response.Body = api.NewGenericResponseBody(35) // UNSUPPORTED_VERSION
