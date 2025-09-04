@@ -91,9 +91,10 @@ type ApiVersion struct {
 
 // APIVersionsResponseBody represents the response body for the APIVersions Kafka API.
 type APIVersionsResponseBody struct {
-	GenericResponseBody
-	ApiVersions []ApiVersion `json:"api_versions"`
-	TagBuffer   []byte       `json:"tag_buffer"`
+	ErrorCode      int16        `json:"error_code"`
+	ApiVersions    []ApiVersion `json:"api_versions"`
+	ThrottleTimeMs int32        `json:"throttle_time_ms"`
+	TagBuffer      []byte       `json:"tag_buffer"`
 }
 
 // NewAPIVersionsResponseBody creates a new APIVersionsResponseBody instance with default supported versions.
