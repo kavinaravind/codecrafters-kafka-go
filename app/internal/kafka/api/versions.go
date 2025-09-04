@@ -17,6 +17,7 @@ type ApiVersion struct {
 
 // APIVersionsRequestBody represents the request body for the APIVersions Kafka API.
 type APIVersionsRequestBody struct {
+	ClientID              string `json:"client_id"`
 	ClientSoftwareVersion string `json:"client_software_version"`
 	TagBuffer             []byte `json:"tag_buffer"`
 }
@@ -28,33 +29,56 @@ func NewAPIVersionsRequestBody() *APIVersionsRequestBody {
 
 // Encode encodes the APIVersionsRequestBody into a byte slice.
 func (b *APIVersionsRequestBody) Encode() []byte {
-	buf := util.EncodeCompactString(b.ClientSoftwareVersion)
-	// Tag section: always starts with a varint (1 byte) for number of tagged fields
+	// ClientID
+	buf := util.EncodeCompactString(b.ClientID)
+
+	// ClientSoftwareVersion
+	buf = append(buf, util.EncodeCompactString(b.ClientSoftwareVersion)...)
+
+	// TagBuffer
 	buf = append(buf, 0) // zero tagged fields
 	buf = append(buf, b.TagBuffer...)
+
 	return buf
 }
 
 // Decode decodes the byte slice into the APIVersionsRequestBody.
 func (b *APIVersionsRequestBody) Decode(data []byte) error {
-	if len(data) < 1 {
-		return fmt.Errorf("invalid API versions request body length")
-	}
-	length := int(data[0])
-	if length == 0 {
-		b.ClientSoftwareVersion = ""
-		b.TagBuffer = data[1:]
-		return nil
-	}
-	if len(data) < length {
-		return fmt.Errorf("not enough bytes for client software version")
-	}
-	b.ClientSoftwareVersion = string(data[1:length])
+	offset := 0
 
-	if len(data) < length {
-		return fmt.Errorf("missing tag section after client software version")
+	// ClientID
+	if len(data) < offset+1 {
+		return fmt.Errorf("not enough data for client id length")
 	}
-	b.TagBuffer = data[length:]
+	stringLen := int(data[offset]) - 1
+	offset++
+
+	if stringLen >= 0 {
+		if len(data) < offset+stringLen {
+			return fmt.Errorf("not enough data for client id string")
+		}
+		b.ClientID = string(data[offset : offset+stringLen])
+		offset += stringLen
+	} // stringLen == -1 is a null string, ClientID is already ""
+
+	// ClientSoftwareVersion
+	if len(data) < offset+1 {
+		return fmt.Errorf("not enough data for client software version length")
+	}
+	stringLen = int(data[offset]) - 1
+	offset++
+
+	if stringLen >= 0 {
+		if len(data) < offset+stringLen {
+			return fmt.Errorf("not enough data for client software version string")
+		}
+		b.ClientSoftwareVersion = string(data[offset : offset+stringLen])
+		offset += stringLen
+	}
+
+	if len(data) > offset {
+		b.TagBuffer = data[offset:]
+	}
 	return nil
 }
 
@@ -67,16 +91,16 @@ type APIVersionsResponseBody struct {
 
 // NewAPIVersionsResponseBody creates a new APIVersionsResponseBody instance with default supported versions.
 func NewAPIVersionsResponseBody() *APIVersionsResponseBody {
-	return &APIVersionsResponseBody{
-		ApiVersions: []ApiVersion{
-			{ApiKey: protocol.ApiVersionsKey, MinVersion: 0, MaxVersion: 4},
-			{ApiKey: protocol.ApiDescribeTopicPartitionsKey, MinVersion: 0, MaxVersion: 0},
-		},
-	}
+	return &APIVersionsResponseBody{}
 }
 
 // ProcessRequest processes the APIVersions request and populates the response body.
-func (b *APIVersionsResponseBody) ProcessRequest(request *protocol.Request) {}
+func (b *APIVersionsResponseBody) ProcessRequest(request *APIVersionsRequestBody) {
+	b.ApiVersions = []ApiVersion{
+		{ApiKey: protocol.ApiVersionsKey, MinVersion: 0, MaxVersion: 4},
+		{ApiKey: protocol.ApiDescribeTopicPartitionsKey, MinVersion: 0, MaxVersion: 0},
+	}
+}
 
 // Encode encodes the APIVersionsResponseBody into a byte slice.
 func (b *APIVersionsResponseBody) Encode() []byte {

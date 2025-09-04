@@ -115,10 +115,10 @@ type Response struct {
 }
 
 // NewResponse creates a new Response with the given size.
-func NewResponse() *Response {
+func NewResponse(correlationID int32) *Response {
 	return &Response{
 		Size:   0,
-		Header: NewResponseHeader(),
+		Header: NewResponseHeader(correlationID),
 		Body:   nil,
 	}
 }
@@ -146,8 +146,10 @@ type ResponseHeader struct {
 }
 
 // NewResponseHeader creates a new ResponseHeader.
-func NewResponseHeader() *ResponseHeader {
-	return &ResponseHeader{}
+func NewResponseHeader(correlationID int32) *ResponseHeader {
+	return &ResponseHeader{
+		CorrelationID: correlationID,
+	}
 }
 
 // Encode encodes the response header into a byte slice.

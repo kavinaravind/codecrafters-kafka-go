@@ -31,6 +31,8 @@ func HandleConnection(conn net.Conn) {
 			continue
 		}
 
+		log.Printf("request: %+v\nresponse: %+v", request, response)
+
 		encodedResponse, err := encodeResponse(response)
 		if err != nil {
 			log.Printf("encode error: %v", err)
@@ -72,8 +74,7 @@ func decodeRequest(conn net.Conn) (*protocol.Request, error) {
 
 // processRequest processes a Kafka request and generates an appropriate response.
 func processRequest(request *protocol.Request) (*protocol.Response, error) {
-	response := protocol.NewResponse()
-	response.Header.CorrelationID = request.Header.CorrelationID
+	response := protocol.NewResponse(request.Header.CorrelationID)
 
 	switch request.Header.ApiKey {
 	case protocol.ApiVersionsKey:
@@ -82,11 +83,10 @@ func processRequest(request *protocol.Request) (*protocol.Response, error) {
 		if err != nil {
 			return nil, fmt.Errorf("error decoding ApiVersions request body: %w", err)
 		}
+		request.Body = reqBody
 
 		respBody := api.NewAPIVersionsResponseBody()
-		respBody.ProcessRequest(request)
-
-		request.Body = reqBody
+		respBody.ProcessRequest(reqBody)
 		response.Body = respBody
 	case protocol.ApiDescribeTopicPartitionsKey:
 		reqBody := api.NewDescribeTopicPartitionsRequestBody()
@@ -94,11 +94,10 @@ func processRequest(request *protocol.Request) (*protocol.Response, error) {
 		if err != nil {
 			return nil, fmt.Errorf("error decoding DescribeTopicPartitions request body: %w", err)
 		}
+		request.Body = reqBody
 
 		respBody := api.NewDescribeTopicPartitionsResponseBody()
 		respBody.ProcessRequest(reqBody)
-
-		request.Body = reqBody
 		response.Body = respBody
 	default:
 		response.Body = api.NewGenericResponseBody(35) // UNSUPPORTED_VERSION
