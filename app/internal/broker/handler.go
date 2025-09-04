@@ -77,8 +77,8 @@ func decodeRequest(conn net.Conn) (*protocol.Request, error) {
 func processRequest(request *protocol.Request) (*protocol.Response, error) {
 	response := protocol.NewResponse()
 
-	switch request.Header.ApiKey {
-	case protocol.ApiVersionsKey:
+	switch {
+	case request.Header.ApiKey == protocol.ApiVersionsKey:
 		reqBody := api.NewAPIVersionsRequestBody()
 		err := reqBody.Decode(request.BodyBytes)
 		if err != nil {
@@ -93,7 +93,7 @@ func processRequest(request *protocol.Request) (*protocol.Response, error) {
 		response.Header.TagBuffer = nil
 
 		response.Body = respBody
-	case protocol.ApiDescribeTopicPartitionsKey:
+	case request.Header.ApiKey == protocol.ApiDescribeTopicPartitionsKey && request.Header.ApiVersion <= 4:
 		reqBody := api.NewDescribeTopicPartitionsRequestBody()
 		err := reqBody.Decode(request.BodyBytes)
 		if err != nil {
