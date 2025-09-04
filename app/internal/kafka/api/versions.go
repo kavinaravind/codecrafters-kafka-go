@@ -118,11 +118,6 @@ func (b *APIVersionsResponseBody) Encode() []byte {
 	binary.BigEndian.PutUint16(errBuf, uint16(b.ErrorCode))
 	buf = append(buf, errBuf...)
 
-	// ThrottleTimeMs
-	throttleBuf := make([]byte, 4)
-	binary.BigEndian.PutUint32(throttleBuf, uint32(b.ThrottleTimeMs))
-	buf = append(buf, throttleBuf...)
-
 	// ApiVersions compact array length (varint, 1 byte for small N)
 	buf = append(buf, byte(len(b.ApiVersions)+1))
 
@@ -135,6 +130,11 @@ func (b *APIVersionsResponseBody) Encode() []byte {
 		vBuf[6] = 0 // Tag section for ApiVersion struct
 		buf = append(buf, vBuf...)
 	}
+
+	// ThrottleTimeMs
+	throttleBuf := make([]byte, 4)
+	binary.BigEndian.PutUint32(throttleBuf, uint32(b.ThrottleTimeMs))
+	buf = append(buf, throttleBuf...)
 
 	// TagBuffer for response body
 	buf = append(buf, 0) // zero tagged fields
