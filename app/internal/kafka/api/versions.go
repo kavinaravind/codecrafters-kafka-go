@@ -8,13 +8,6 @@ import (
 	"github.com/codecrafters-io/kafka-starter-go/app/internal/kafka/util"
 )
 
-// ApiVersion represents a single API version entry in the ApiVersions response.
-type ApiVersion struct {
-	ApiKey     int16
-	MinVersion int16
-	MaxVersion int16
-}
-
 // APIVersionsRequestBody represents the request body for the APIVersions Kafka API.
 type APIVersionsRequestBody struct {
 	ClientID              string `json:"client_id"`
@@ -77,9 +70,23 @@ func (b *APIVersionsRequestBody) Decode(data []byte) error {
 	}
 
 	if len(data) > offset {
-		b.TagBuffer = data[offset:]
+		// The rest of the data is the TagBuffer. It starts with a uvarint for the number of tags.
+		// If num_tags is 0, the client sends a single byte `0x00`.
+		numTags := data[offset] // Simplified uvarint read
+		if numTags == 0 {
+			b.TagBuffer = nil
+		} else {
+			b.TagBuffer = data[offset:]
+		}
 	}
 	return nil
+}
+
+// ApiVersion represents a single API version entry in the ApiVersions response.
+type ApiVersion struct {
+	ApiKey     int16
+	MinVersion int16
+	MaxVersion int16
 }
 
 // APIVersionsResponseBody represents the response body for the APIVersions Kafka API.

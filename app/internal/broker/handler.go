@@ -31,7 +31,8 @@ func HandleConnection(conn net.Conn) {
 			continue
 		}
 
-		log.Printf("request: %+v\nresponse: %+v", request, response)
+		log.Printf("request header: %+v, body: %+v", request.Header, request.Body)
+		log.Printf("response header: %+v, body: %+v", response.Header, response.Body)
 
 		encodedResponse, err := encodeResponse(response)
 		if err != nil {
