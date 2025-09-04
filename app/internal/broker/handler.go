@@ -81,6 +81,11 @@ func processRequest(request *protocol.Request) (*protocol.Response, error) {
 
 	switch request.Header.ApiKey {
 	case protocol.ApiVersionsKey:
+		if request.Header.ApiVersion < 0 || request.Header.ApiVersion > 4 {
+			response.Body = api.NewGenericResponseBody(35) // UNSUPPORTED_VERSION
+			break
+		}
+
 		reqBody := api.NewAPIVersionsRequestBody()
 		err := reqBody.Decode(request.BodyBytes)
 		if err != nil {
@@ -92,11 +97,6 @@ func processRequest(request *protocol.Request) (*protocol.Response, error) {
 		response.Header.TagBuffer = nil
 		response.Body = respBody
 	case protocol.ApiDescribeTopicPartitionsKey:
-		if request.Header.ApiVersion < 0 || request.Header.ApiVersion > 4 {
-			response.Body = api.NewGenericResponseBody(35) // UNSUPPORTED_VERSION
-			break
-		}
-
 		reqBody := api.NewDescribeTopicPartitionsRequestBody()
 		err := reqBody.Decode(request.BodyBytes)
 		if err != nil {
