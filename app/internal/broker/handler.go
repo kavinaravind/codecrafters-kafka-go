@@ -12,7 +12,7 @@ import (
 )
 
 // HandleConnection handles an incoming Kafka protocol connection.
-func HandleConnection(conn net.Conn) {
+func (b *Broker) HandleConnection(conn net.Conn) {
 	defer conn.Close()
 
 	for {
@@ -25,7 +25,7 @@ func HandleConnection(conn net.Conn) {
 			continue
 		}
 
-		response, err := processRequest(request)
+		response, err := b.processRequest(request)
 		if err != nil {
 			log.Printf("process error: %v", err)
 			continue
@@ -74,7 +74,7 @@ func decodeRequest(conn net.Conn) (*protocol.Request, error) {
 }
 
 // processRequest processes a Kafka request and generates an appropriate response.
-func processRequest(request *protocol.Request) (*protocol.Response, error) {
+func (b *Broker) processRequest(request *protocol.Request) (*protocol.Response, error) {
 	response := protocol.NewResponse()
 
 	response.Header.CorrelationID = request.Header.CorrelationID
@@ -104,7 +104,7 @@ func processRequest(request *protocol.Request) (*protocol.Response, error) {
 		}
 		request.Body = reqBody
 		respBody := api.NewDescribeTopicPartitionsResponseBody()
-		respBody.ProcessRequest(reqBody)
+		respBody.ProcessRequest(reqBody, b.manager)
 		response.Header.TagBuffer = []byte{}
 		response.Body = respBody
 	default:

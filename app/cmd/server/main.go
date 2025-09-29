@@ -5,19 +5,20 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"sync"
 	"syscall"
 	"time"
 
 	"github.com/codecrafters-io/kafka-starter-go/app/internal/broker"
+	"github.com/codecrafters-io/kafka-starter-go/app/internal/cluster"
 )
 
 const (
-	address                  = "0.0.0.0:9092"
-	maxConcurrentConnections = 1000
+	address = "0.0.0.0:9092"
+	dataDir = "/tmp/kraft-combined-logs"
 )
 
 func main() {
+	// Setup listener
 	l, err := net.Listen("tcp", address)
 	if err != nil {
 		log.Fatalf("failed to bind to address %s: %v", address, err)
@@ -26,43 +27,29 @@ func main() {
 
 	log.Printf("kafka server listening on %s", address)
 
-	wg := sync.WaitGroup{}
-	sem := make(chan struct{}, maxConcurrentConnections)
+	// Initialize cluster state manager
+	manager, err := cluster.NewManager(dataDir)
+	if err != nil {
+		log.Fatalf("failed to create cluster manager: %v", err)
+	}
 
-	go func(l net.Listener, sem chan struct{}, wg *sync.WaitGroup) {
-		for {
-			conn, err := l.Accept()
-			if err != nil {
-				log.Printf("stopping accept loop: %v", err)
-				return
-			}
+	// Initialize and start the broker
+	broker := broker.NewBroker(l, manager)
+	go broker.Start()
 
-			sem <- struct{}{}
-
-			wg.Add(1)
-			go func(conn net.Conn) {
-				defer wg.Done()
-				defer func() { <-sem }()
-				broker.HandleConnection(conn)
-			}(conn)
-		}
-	}(l, sem, &wg)
-
+	// Wait for shutdown signal
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 
 	log.Println("shutdown signal received, initiating graceful shutdown...")
 
-	if err := l.Close(); err != nil {
-		log.Fatalf("error closing listener: %v", err)
-	}
-
+	// Graceful shutdown
 	waitChan := make(chan struct{})
-	go func(ch chan struct{}) {
-		defer close(ch)
-		wg.Wait()
-	}(waitChan)
+	go func() {
+		defer close(waitChan)
+		broker.Shutdown()
+	}()
 
 	select {
 	case <-waitChan:
